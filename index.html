@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今天喝什麼？命定飲料選擇器</title>
+    <!-- 引入 Google Fonts 增加黑板手寫與圓潤的視覺感 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 全域變數：參考菜單的湖水綠黑板配色 */
+        :root {
+            --bg-dark: #25615e;
+            --bg-main: #337e7a;
+            --bg-light: #439a95;
+            --chalk-white: #f4f9f8;
+            --accent-yellow: #f9d448;
+            --accent-orange: #ff9a3c;
+            --accent-pink: #ff6b6b;
+            --shadow: 0 8px 24px rgba(15, 45, 43, 0.35);
+            --radius: 20px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at top center, var(--bg-light) 0%, var(--bg-main) 50%, var(--bg-dark) 100%);
+            color: var(--chalk-white);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 16px 40px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 背景微弱粉筆質感顆粒 */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 0);
+            background-size: 24px 24px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 540px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* 標題區 */
+        header {
+            text-align: center;
+            width: 100%;
+            padding-bottom: 12px;
+            border-bottom: 2px dashed rgba(244, 249, 248, 0.45);
+        }
+
+        .subtitle {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 4px 14px;
+            border-radius: 99px;
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-shadow: 2px 3px 0 rgba(18, 52, 50, 0.5);
+        }
+
+        /* 模式切換頁籤 */
+        .mode-tabs {
+            display: flex;
+            background: rgba(18, 52, 50, 0.45);
+            padding: 6px;
+            border-radius: 16px;
+            width: 100%;
+            gap: 6px;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px 10px;
+            border: none;
+            border-radius: 12px;
+            background: transparent;
+            color: rgba(244, 249, 248, 0.75);
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            font-family: inherit;
+        }
+
+        .tab-btn.active {
+            background: var(--accent-yellow);
+            color: #1f4240;
+            box-shadow: 0 4px 12px rgba(249, 212, 72, 0.35);
+            transform: translateY(-1px);
+        }
+
+        /* 卡片容器 */
+        .card {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            border-radius: var(--radius);
+            padding: 24px 20px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .panel {
+            width: 100%;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .panel.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 篩選切換開關 */
+        .filter-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+            font-size: 0.95rem;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 8px 16px;
+            border-radius: 99px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: rgba(255, 255, 255, 0.3);
+            transition: .3s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent-yellow);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        /* 幸運轉盤區塊 */
+        .wheel-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 340px;
+            aspect-ratio: 1 / 1;
+            margin: 8px auto 24px;
+        }
+
+        /* 頂部指針 */
+        .pointer {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 16px solid transparent;
+            border-right: 16px solid transparent;
+            border-top: 32px solid var(--accent-yellow);
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.35));
+            z-index: 10;
+            transform-origin: center 6px;
+        }
+
+        .pointer.tick {
+            animation: pointerTick 0.12s ease;
+        }
+
+        @keyframes pointerTick {
+            0% { transform: translateX(-50%) rotate(0deg); }
+            50% { transform: translateX(-50%) rotate(-18deg); }
+            100% { transform: translateX(-50%) rotate(0deg); }
+        }
+
+        canvas#wheelCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 6px solid var(--chalk-white);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            transition: transform 0s;
+        }
+
+        .wheel-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: var(--chalk-white);
+            color: var(--bg-dark);
+            border: 4px solid var(--accent-yellow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 0.9rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+            z-index: 5;
+            cursor: pointer;
+        }
+
+        /* 按鈕樣式 */
+        .btn-primary {
+            background: linear-gradient(135deg, #ffe066 0%, var(--accent-yellow) 100%);
+            color: #1f4240;
+            border: none;
+            padding: 14px 36px;
+            border-radius: 99px;
+            font-size: 1.15rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #c9a116, 0 10px 20px rgba(0, 0, 0, 0.25);
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #c9a116, 0 14px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #c9a116, 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* 味蕾快問快答區塊 */
+        .quiz-progress {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 99px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .quiz-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--accent-yellow);
+            border-radius: 99px;
+            transition: width 0.35s ease;
+        }
+
+        .quiz-question {
+            font-size: 1.35rem;
+            font-weight: 900;
+            text-align: center;
+            margin-bottom: 22px;
+            line-height: 1.4;
+        }
+
+        .quiz-options {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .option-btn {
+            background: rgba(255, 255, 255, 0.16);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-radius: 16px;
+            padding: 16px 20px;
+            color: var(--chalk-white);
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.2s ease;
+            text-align: left;
+            font-family: inherit;
+        }
+
+        .option-btn:hover {
+            background: rgba(249, 212, 72, 0.25);
+            border-color: var(--accent-yellow);
+            transform: translateY(-2px);
+        }
+
+        .option-btn .emoji {
+            font-size: 1.6rem;
+        }
+
+        .btn-secondary {
+            margin-top: 18px;
+            background: transparent;
+            border: 1.5px solid rgba(255, 255, 255, 0.5);
+            color: var(--chalk-white);
+            padding: 8px 20px;
+            border-radius: 99px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* 結果彈窗 (不使用 alert) */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 45, 43, 0.8);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 20px;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .modal-card {
+            background: linear-gradient(160deg, #3c8f8a 0%, #245d5a 100%);
+            border: 3px solid var(--accent-yellow);
+            border-radius: 26px;
+            padding: 28px 24px;
+            width: 100%;
+            max-width: 360px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+            position: relative;
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.75); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .recommend-badge {
+            position: absolute;
+            top: -14px;
+            right: 24px;
+            background: var(--chalk-white);
+            color: var(--bg-dark);
+            font-weight: 900;
+            font-size: 0.9rem;
+            padding: 5px 14px;
+            border-radius: 99px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            transform: rotate(6deg);
+        }
+
+        .result-cup {
+            width: 110px;
+            height: 110px;
+            margin: 8px auto 14px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.8rem;
+            border: 3px dashed rgba(255, 255, 255, 0.4);
+        }
+
+        .result-name {
+            font-size: 2rem;
+            font-weight: 900;
+            margin-bottom: 6px;
+        }
+
+        .result-price {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: var(--accent-yellow);
+            margin-bottom: 10px;
+        }
+
+        .result-desc {
+            font-size: 0.95rem;
+            color: rgba(244, 249, 248, 0.9);
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        /* 訂單表單樣式 */
+        .order-form {
+            width: 100%;
+            text-align: left;
+            margin: 12px 0 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 14px;
+            border-radius: 16px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .form-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .form-group label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: rgba(244, 249, 248, 0.9);
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1.5px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--chalk-white);
+            font-family: inherit;
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        .form-group select option {
+            background: var(--bg-dark);
+            color: var(--chalk-white);
+        }
+
+        .form-group input::placeholder {
+            color: rgba(244, 249, 248, 0.5);
+        }
+
+        .form-status {
+            font-size: 0.85rem;
+            text-align: center;
+            min-height: 20px;
+            font-weight: 700;
+        }
+
+        /* 購物車懸浮按鈕 */
+        .cart-fab {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--accent-yellow);
+            color: #1f4240;
+            border: 3px solid var(--chalk-white);
+            border-radius: 99px;
+            padding: 12px 20px;
+            font-weight: 900;
+            font-size: 1rem;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 90;
+            transition: transform 0.2s;
+            font-family: inherit;
+        }
+
+        .cart-fab:hover {
+            transform: scale(1.05);
+        }
+
+        .cart-badge {
+            background: var(--accent-pink);
+            color: white;
+            border-radius: 99px;
+            padding: 2px 8px;
+            font-size: 0.85rem;
+        }
+
+        /* 購物車項目清單 */
+        .cart-list {
+            width: 100%;
+            max-height: 220px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 12px 0;
+            text-align: left;
+        }
+
+        .cart-item {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        .cart-item-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .cart-item-sub {
+            font-size: 0.78rem;
+            color: rgba(244, 249, 248, 0.75);
+        }
+
+        .cart-item-remove {
+            background: rgba(255, 107, 107, 0.25);
+            color: #ffb3b3;
+            border: 1px solid rgba(255, 107, 107, 0.5);
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .cart-total {
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: var(--accent-yellow);
+            margin-bottom: 10px;
+            text-align: right;
+            width: 100%;
+        }
+
+        /* 簡易菜單預覽區 */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        .menu-chip {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            padding: 10px 6px;
+            text-align: center;
+            position: relative;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .menu-chip:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        .menu-chip .mini-badge {
+            position: absolute;
+            top: -6px;
+            left: -4px;
+            background: var(--chalk-white);
+            color: var(--bg-dark);
+            font-size: 0.65rem;
+            font-weight: 900;
+            padding: 1px 5px;
+            border-radius: 99px;
+        }
+
+        .menu-chip .chip-price {
+            color: var(--accent-yellow);
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        /* 慶祝彩帶畫布 */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 150;
+        }
+
+        @media (max-width: 400px) {
+            .menu-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            h1 {
+                font-size: 1.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 慶祝彩帶層 -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <div class="container">
+        <header>
+            <div class="subtitle">冷飲 MENU 互動選單</div>
+            <h1>今天要喝哪一杯？</h1>
+        </header>
+
+        <!-- 模式切換 -->
+        <div class="mode-tabs">
+            <button class="tab-btn active" data-tab="wheel">🎡 命運轉盤</button>
+            <button class="tab-btn" data-tab="quiz">✨ 味蕾測驗</button>
+        </div>
+
+        <!-- 主互動卡片 -->
+        <div class="card">
+            <!-- 模式一：幸運轉盤 -->
+            <div id="wheelPanel" class="panel active">
+                <div class="filter-row">
+                    <span>只轉店家「推」薦款</span>
+                    <label class="switch">
+                        <input type="checkbox" id="onlyRecommended">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="wheel-wrapper">
+                    <div class="pointer" id="wheelPointer"></div>
+                    <canvas id="wheelCanvas"></canvas>
+                    <div class="wheel-center" id="centerSpinBtn">轉！</div>
+                </div>
+
+                <button class="btn-primary" id="spinBtn">🎲 幫我決定這一杯！</button>
+            </div>
+
+            <!-- 模式二：味蕾快問快答 -->
+            <div id="quizPanel" class="panel">
+                <div class="quiz-progress">
+                    <div class="quiz-progress-bar" id="quizProgress"></div>
+                </div>
+                <div class="quiz-question" id="quizQuestion"></div>
+                <div class="quiz-options" id="quizOptions"></div>
+                <button class="btn-secondary" id="quizRestartBtn">↻ 重新作答</button>
+            </div>
+        </div>
+
+        <!-- 簡易菜單一覽 -->
+        <div class="card" style="padding: 18px 16px;">
+            <div style="font-weight: 900; font-size: 1rem; margin-bottom: 10px; opacity: 0.9;">
+                📋 點擊任一款飲料看介紹
+            </div>
+            <div class="menu-grid" id="menuGrid"></div>
+        </div>
+    </div>
+
+    <!-- 結果展示彈窗 (調整為：選擇甜度冰塊後加入購物車) -->
+    <div class="modal-overlay" id="resultModal">
+        <div class="modal-card">
+            <div class="recommend-badge" id="resultBadge" style="display: none;">推！招牌必喝</div>
+            <div class="result-cup" id="resultEmoji">🍋</div>
+            <div class="result-name" id="resultName">鮮檸茶</div>
+            <div class="result-price" id="resultPrice">$60</div>
+            <div class="result-desc" id="resultDesc">清爽酸甜的檸檬遇上醇厚茶香，解膩首選！</div>
+
+            <!-- 單杯客製化選項 -->
+            <form id="addToCartForm" class="order-form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="sugarLevel">甜度</label>
+                        <select id="sugarLevel">
+                            <option value="正常">正常</option>
+                            <option value="少糖">少糖</option>
+                            <option value="半糖">半糖</option>
+                            <option value="微糖" selected>微糖</option>
+                            <option value="無糖">無糖</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="iceLevel">冰塊</label>
+                        <select id="iceLevel">
+                            <option value="正常">正常</option>
+                            <option value="少冰">少冰</option>
+                            <option value="微冰" selected>微冰</option>
+                            <option value="去冰">去冰</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="orderNote">備註（選填）</label>
+                    <input type="text" id="orderNote" placeholder="例如：加珍珠、多酸">
+                </div>
+                <div id="addCartStatus" class="form-status"></div>
+            </form>
+
+            <div class="modal-actions">
+                <button type="submit" form="addToCartForm" class="btn-primary" style="padding: 12px 26px; font-size: 1rem;">➕ 加入購物車</button>
+            </div>
+            <button class="btn-secondary" id="closeModalBtn" style="margin-top: 10px;">取消 / 再挑一杯</button>
+        </div>
+    </div>
+
+    <!-- 購物車懸浮按鈕 -->
+    <button class="cart-fab" id="openCartBtn">
+        <span>🛒 購物車</span>
+        <span class="cart-badge" id="cartCount">0</span>
+    </button>
+
+    <!-- 購物車結帳彈窗 -->
+    <div class="modal-overlay" id="cartModal">
+        <div class="modal-card">
+            <div class="result-name" style="font-size: 1.5rem;">🛒 我的飲料清單</div>
+            <div id="cartList" class="cart-list">
+                <div style="text-align:center; opacity:0.7; padding:16px;">購物車目前是空的，快去挑選飲料吧！</div>
+            </div>
+            <div class="cart-total" id="cartTotal">總金額：$0</div>
+
+            <form id="checkoutForm" class="order-form">
+                <div class="form-group">
+                    <label for="customerName">訂購人姓名 *</label>
+                    <input type="text" id="customerName" placeholder="請輸入您的稱呼" required>
+                </div>
+                <div id="formStatus" class="form-status"></div>
+            </form>
+
+            <div class="modal-actions">
+                <button type="submit" form="checkoutForm" class="btn-primary" id="submitOrderBtn" style="padding: 12px 26px; font-size: 1rem;">一次送出訂單</button>
+            </div>
+            <button class="btn-secondary" id="closeCartBtn" style="margin-top: 10px;">繼續挑選</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 1. 飲料資料定義（完整對應菜單圖片中的 9 款冷飲）
+         */
+        const DRINKS = [
+            {
+                id: 'lemon-tea',
+                name: '鮮檸茶',
+                price: 60,
+                size: '700ml',
+                recommended: true,
+                emoji: '🍋',
+                color: '#d9534f',
+                category: 'lemon',
+                tags: ['sour', 'tea', 'classic', 'refreshing'],
+                desc: '新鮮現切檸檬搭配厚實紅茶底，酸甜比例完美平衡，第一口就超消暑！'
+            },
+            {
+                id: 'orange-lemon-tea',
+                name: '香橙檸檬茶',
+                price: 60,
+                size: '700ml',
+                recommended: false,
+                emoji: '🍊',
+                color: '#f08a24',
+                category: 'lemon',
+                tags: ['sour', 'sweet', 'tea', 'fruity'],
+                desc: '香橙的溫潤果甜加上檸檬的清香，雙重柑橘滋味搭配茶香，層次超豐富！'
+            },
+            {
+                id: 'lemon-honey',
+                name: '鮮檸蜜',
+                price: 40,
+                size: '700ml',
+                recommended: false,
+                emoji: '🍯',
+                color: '#9ec16f',
+                category: 'lemon',
+                tags: ['sour', 'sweet', 'no-caffeine', 'budget'],
+                desc: '純粹蜂蜜與鮮檸的經典絕配，無茶鹼無負擔，酸酸甜甜又順口，只要 $40！'
+            },
+            {
+                id: 'orange-lemon-honey',
+                name: '香橙檸檬蜜',
+                price: 40,
+                size: '700ml',
+                recommended: true,
+                emoji: '🍋‍🟩',
+                color: '#e6c229',
+                category: 'lemon',
+                tags: ['sour', 'sweet', 'no-caffeine', 'fruity', 'budget'],
+                desc: '高 CP 值人氣王！香橙果香融合蜂蜜與檸檬，喝起來清爽甘甜，解渴必備！'
+            },
+            {
+                id: 'lemon-grape',
+                name: '鮮檸葡萄',
+                price: 60,
+                size: '700ml',
+                recommended: false,
+                emoji: '🍇',
+                color: '#8c4b6e',
+                category: 'lemon',
+                tags: ['sour', 'sweet', 'fruity', 'chewy'],
+                desc: '飽滿多汁的葡萄果香遇上微酸鮮檸，還能喝到滿滿果肉感，女孩最愛！'
+            },
+            {
+                id: 'lemon-green-tea',
+                name: '鮮檸綠茶',
+                price: 60,
+                size: '700ml',
+                recommended: true,
+                emoji: '🍵',
+                color: '#73a942',
+                category: 'lemon',
+                tags: ['sour', 'tea', 'refreshing'],
+                desc: '清香回甘的綠茶配上滿滿檸檬片，口感輕盈又爽口，飯後解膩第一名！'
+            },
+            {
+                id: 'fresh-milk-tea',
+                name: '鮮奶茶',
+                price: 55,
+                size: '700ml',
+                recommended: false,
+                emoji: '🥛',
+                color: '#c9a684',
+                category: 'milk',
+                tags: ['milky', 'tea', 'smooth'],
+                desc: '濃醇鮮奶與嚴選茶葉溫柔交融，奶香與茶韻恰到好處，順滑不甜膩！'
+            },
+            {
+                id: 'boba-milk-tea',
+                name: '珍珠鮮奶茶',
+                price: 60,
+                size: '700ml',
+                recommended: false,
+                emoji: '🧋',
+                color: '#8c6d53',
+                category: 'milk',
+                tags: ['milky', 'tea', 'chewy', 'classic'],
+                desc: 'Q 彈有嚼勁的黑糖珍珠搭配香醇鮮奶茶，邊喝邊咬超滿足，下午茶最佳良伴！'
+            },
+            {
+                id: 'pina',
+                name: '皮拿',
+                price: 60,
+                size: '500ml',
+                recommended: true,
+                emoji: '☕',
+                color: '#a37b63',
+                category: 'milk',
+                tags: ['milky', 'rich', 'special'],
+                desc: '店家招牌特色推薦！醇厚滑順、香氣迷人，喜歡獨特濃厚風味的你一定要試試！'
+            }
+        ];
+
+        /**
+         * 2. 簡易音效引擎 (使用 Web Audio API，不依賴外部音檔)
+         */
+        let audioCtx = null;
+        function playSound(type) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'tick') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(620, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.04);
+                    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.045);
+                } else if (type === 'win') {
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.type = 'sine';
+                        o.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
+                        g.gain.setValueAtTime(0.12, audioCtx.currentTime + idx * 0.08);
+                        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + 0.3);
+                        o.start(audioCtx.currentTime + idx * 0.08);
+                        o.stop(audioCtx.currentTime + idx * 0.08 + 0.32);
+                    });
+                }
+            } catch (e) {
+                // 忽略瀏覽器音訊權限限制
+            }
+        }
+
+        /**
+         * 3. 頁籤切換與 UI 狀態
+         */
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const panels = {
+            wheel: document.getElementById('wheelPanel'),
+            quiz: document.getElementById('quizPanel')
+        };
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                tabBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const target = btn.dataset.tab;
+                Object.keys(panels).forEach(k => {
+                    panels[k].classList.toggle('active', k === target);
+                });
+                if (target === 'wheel') {
+                    resizeAndDrawWheel();
+                } else {
+                    startQuiz();
+                }
+            });
+        });
+
+        /**
+         * 4. 幸運轉盤邏輯
+         */
+        const wheelCanvas = document.getElementById('wheelCanvas');
+        const ctx = wheelCanvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const centerSpinBtn = document.getElementById('centerSpinBtn');
+        const onlyRecommendedCheckbox = document.getElementById('onlyRecommended');
+        const pointer = document.getElementById('wheelPointer');
+
+        let currentDrinks = [...DRINKS];
+        let currentAngle = 0;
+        let isSpinning = false;
+        let lastSliceIndex = -1;
+
+        function getActiveDrinks() {
+            return onlyRecommendedCheckbox.checked
+                ? DRINKS.filter(d => d.recommended)
+                : [...DRINKS];
+        }
+
+        function resizeAndDrawWheel() {
+            const rect = wheelCanvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const size = Math.min(rect.width, 340) || 300;
+            wheelCanvas.width = size * dpr;
+            wheelCanvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawWheel(size, currentAngle);
+        }
+
+        function drawWheel(size, rotationAngle) {
+            const center = size / 2;
+            const radius = center - 4;
+            const count = currentDrinks.length;
+            const sliceAngle = (Math.PI * 2) / count;
+
+            ctx.clearRect(0, 0, size, size);
+
+            currentDrinks.forEach((drink, i) => {
+                const startAngle = rotationAngle + i * sliceAngle - Math.PI / 2;
+                const endAngle = startAngle + sliceAngle;
+
+                // 繪製扇形
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = drink.color;
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+                ctx.stroke();
+
+                // 繪製文字與 Emoji
+                ctx.save();
+                ctx.translate(center, center);
+                ctx.rotate(startAngle + sliceAngle / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = 'rgba(0,0,0,0.4)';
+                ctx.shadowBlur = 4;
+
+                const fontSize = count <= 4 ? 16 : 13;
+                ctx.font = `900 ${fontSize}px "Noto Sans TC", sans-serif`;
+                ctx.fillText(drink.name, radius - 16, 5);
+
+                ctx.font = `700 ${fontSize - 1}px sans-serif`;
+                ctx.fillText(`$${drink.price}`, radius - 16, 22);
+                ctx.restore();
+            });
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            const count = currentDrinks.length;
+            const sliceAngle = (Math.PI * 2) / count;
+            // 隨機決定旋轉圈數 + 角度
+            const extraSpins = 5 + Math.random() * 4;
+            const targetDelta = extraSpins * Math.PI * 2 + Math.random() * Math.PI * 2;
+            const startAngle = currentAngle;
+            const endAngle = startAngle + targetDelta;
+            const duration = 4200;
+            const startTime = performance.now();
+
+            function easeOutCubic(t) {
+                return 1 - Math.pow(1 - t, 3);
+            }
+
+            function animate(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = easeOutCubic(progress);
+                currentAngle = startAngle + (endAngle - startAngle) * eased;
+
+                const rect = wheelCanvas.parentElement.getBoundingClientRect();
+                const size = Math.min(rect.width, 340) || 300;
+                drawWheel(size, currentAngle);
+
+                // 計算目前指針指到的區塊以播放音效
+                const normalizedAngle = (Math.PI * 2 - (currentAngle % (Math.PI * 2))) % (Math.PI * 2);
+                const currentSlice = Math.floor(normalizedAngle / sliceAngle) % count;
+                if (currentSlice !== lastSliceIndex) {
+                    lastSliceIndex = currentSlice;
+                    playSound('tick');
+                    pointer.classList.remove('tick');
+                    void pointer.offsetWidth; // 觸發重繪
+                    pointer.classList.add('tick');
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isSpinning = false;
+                    spinBtn.disabled = false;
+                    const winner = currentDrinks[currentSlice];
+                    showResult(winner);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        onlyRecommendedCheckbox.addEventListener('change', () => {
+            if (isSpinning) return;
+            currentDrinks = getActiveDrinks();
+            currentAngle = 0;
+            resizeAndDrawWheel();
+        });
+
+        spinBtn.addEventListener('click', spinWheel);
+        centerSpinBtn.addEventListener('click', spinWheel);
+
+        /**
+         * 5. 味蕾快問快答邏輯
+         */
+        const QUESTIONS = [
+            {
+                q: '1. 今天比較想喝哪一種口感？',
+                options: [
+                    { text: '酸甜清爽、解膩止渴', emoji: '🍋', tag: 'sour' },
+                    { text: '香醇滑順、濃郁奶香', emoji: '🥛', tag: 'milky' }
+                ]
+            },
+            {
+                q: '2. 今天的預算或咖啡因考量？',
+                options: [
+                    { text: '想喝茶香提神一下', emoji: '🍵', tag: 'tea' },
+                    { text: '不想碰茶 / 想省錢喝甜甜', emoji: '🍯', tag: 'no-caffeine' },
+                    { text: '都好！特色好喝最重要', emoji: '✨', tag: 'special' }
+                ]
+            },
+            {
+                q: '3. 喝飲料時喜歡「有咬感」嗎？',
+                options: [
+                    { text: '喜歡！想咬珍珠或果肉', emoji: '🧋', tag: 'chewy' },
+                    { text: '不用，純粹順順喝就好', emoji: '💧', tag: 'smooth' }
+                ]
+            }
+        ];
+
+        let quizStep = 0;
+        let selectedTags = [];
+        const quizQuestionEl = document.getElementById('quizQuestion');
+        const quizOptionsEl = document.getElementById('quizOptions');
+        const quizProgressEl = document.getElementById('quizProgress');
+        const quizRestartBtn = document.getElementById('quizRestartBtn');
+
+        function startQuiz() {
+            quizStep = 0;
+            selectedTags = [];
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const pct = (quizStep / QUESTIONS.length) * 100;
+            quizProgressEl.style.width = `${pct}%`;
+
+            if (quizStep >= QUESTIONS.length) {
+                finishQuiz();
+                return;
+            }
+
+            const current = QUESTIONS[quizStep];
+            quizQuestionEl.textContent = current.q;
+            quizOptionsEl.innerHTML = '';
+
+            current.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerHTML = `<span class="emoji">${opt.emoji}</span><span>${opt.text}</span>`;
+                btn.addEventListener('click', () => {
+                    selectedTags.push(opt.tag);
+                    quizStep++;
+                    playSound('tick');
+                    renderQuestion();
+                });
+                quizOptionsEl.appendChild(btn);
+            });
+        }
+
+        function finishQuiz() {
+            quizProgressEl.style.width = '100%';
+            // 計算每款飲料的符合分數
+            let bestScore = -1;
+            let candidates = [];
+
+            DRINKS.forEach(drink => {
+                let score = 0;
+                selectedTags.forEach(tag => {
+                    if (drink.tags.includes(tag)) score += 3;
+                });
+                if (drink.recommended) score += 0.5; // 招牌微加分
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    candidates = [drink];
+                } else if (score === bestScore) {
+                    candidates.push(drink);
+                }
+            });
+
+            const picked = candidates[Math.floor(Math.random() * candidates.length)];
+            showResult(picked);
+        }
+
+        quizRestartBtn.addEventListener('click', startQuiz);
+
+        /**
+         * 6. 結果彈窗與彩帶慶祝效果
+         */
+        // 已填入您部署的 Google Apps Script 網頁應用程式網址
+        const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyrzCLnUkT8lm5JN1oexkLgdc94AU_n_nshfnWpWMZDYQTQm-SpNQxXQU8eweEgsHac/exec';
+
+        const resultModal = document.getElementById('resultModal');
+        const resultBadge = document.getElementById('resultBadge');
+        const resultEmoji = document.getElementById('resultEmoji');
+        const resultName = document.getElementById('resultName');
+        const resultPrice = document.getElementById('resultPrice');
+        const resultDesc = document.getElementById('resultDesc');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const addToCartForm = document.getElementById('addToCartForm');
+        const addCartStatus = document.getElementById('addCartStatus');
+
+        // 購物車相關 DOM
+        const openCartBtn = document.getElementById('openCartBtn');
+        const cartModal = document.getElementById('cartModal');
+        const closeCartBtn = document.getElementById('closeCartBtn');
+        const cartCount = document.getElementById('cartCount');
+        const cartList = document.getElementById('cartList');
+        const cartTotal = document.getElementById('cartTotal');
+        const checkoutForm = document.getElementById('checkoutForm');
+        const submitOrderBtn = document.getElementById('submitOrderBtn');
+        const formStatus = document.getElementById('formStatus');
+
+        let currentSelectedDrink = null;
+        let cart = [];
+
+        function showResult(drink) {
+            currentSelectedDrink = drink;
+            resultBadge.style.display = drink.recommended ? 'block' : 'none';
+            resultEmoji.textContent = drink.emoji;
+            resultName.textContent = drink.name;
+            resultPrice.textContent = `$${drink.price}（${drink.size}）`;
+            resultDesc.textContent = drink.desc;
+            addCartStatus.textContent = '';
+            document.getElementById('orderNote').value = '';
+            resultModal.classList.add('show');
+            playSound('win');
+            launchConfetti();
+        }
+
+        // 加入購物車
+        addToCartForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!currentSelectedDrink) return;
+
+            cart.push({
+                drinkName: currentSelectedDrink.name,
+                price: currentSelectedDrink.price,
+                emoji: currentSelectedDrink.emoji,
+                sugar: document.getElementById('sugarLevel').value,
+                ice: document.getElementById('iceLevel').value,
+                note: document.getElementById('orderNote').value.trim()
+            });
+
+            updateCartUI();
+            addCartStatus.style.color = '#9ef0a9';
+            addCartStatus.textContent = `已將「${currentSelectedDrink.name}」加入購物車！`;
+            setTimeout(() => {
+                resultModal.classList.remove('show');
+            }, 600);
+        });
+
+        // 更新購物車畫面
+        function updateCartUI() {
+            cartCount.textContent = cart.length;
+            if (cart.length === 0) {
+                cartList.innerHTML = '<div style="text-align:center; opacity:0.7; padding:16px;">購物車目前是空的，快去挑選飲料吧！</div>';
+                cartTotal.textContent = '總金額：$0';
+                submitOrderBtn.disabled = true;
+                return;
+            }
+
+            submitOrderBtn.disabled = false;
+            let total = 0;
+            cartList.innerHTML = '';
+
+            cart.forEach((item, index) => {
+                total += item.price;
+                const row = document.createElement('div');
+                row.className = 'cart-item';
+                row.innerHTML = `
+                    <div class="cart-item-info">
+                        <div><strong>${item.emoji} ${item.drinkName}</strong> - $${item.price}</div>
+                        <div class="cart-item-sub">${item.sugar} / ${item.ice}${item.note ? ` / 備註：${item.note}` : ''}</div>
+                    </div>
+                    <button type="button" class="cart-item-remove" data-index="${index}">刪除</button>
+                `;
+                cartList.appendChild(row);
+            });
+
+            cartList.querySelectorAll('.cart-item-remove').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = Number(e.target.dataset.index);
+                    cart.splice(idx, 1);
+                    updateCartUI();
+                });
+            });
+
+            cartTotal.textContent = `總金額：$${total}（共 ${cart.length} 杯）`;
+        }
+
+        openCartBtn.addEventListener('click', () => {
+            formStatus.textContent = '';
+            submitOrderBtn.textContent = '一次送出訂單';
+            updateCartUI();
+            cartModal.classList.add('show');
+        });
+
+        closeCartBtn.addEventListener('click', () => cartModal.classList.remove('show'));
+        cartModal.addEventListener('click', (e) => {
+            if (e.target === cartModal) cartModal.classList.remove('show');
+        });
+
+        // 處理購物車批次送出（避開 CORS 的關鍵寫法）
+        checkoutForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (cart.length === 0) return;
+
+            const customerName = document.getElementById('customerName').value.trim();
+            if (!customerName) {
+                formStatus.style.color = '#ff6b6b';
+                formStatus.textContent = '請輸入訂購人姓名！';
+                return;
+            }
+
+            const payload = {
+                customerName,
+                items: cart.map(({ drinkName, price, sugar, ice, note }) => ({
+                    drinkName, price, sugar, ice, note
+                }))
+            };
+
+            submitOrderBtn.disabled = true;
+            submitOrderBtn.textContent = '傳送中...';
+            formStatus.style.color = '#f4f9f8';
+            formStatus.textContent = `正在寫入 ${cart.length} 筆訂單到試算表...`;
+
+            try {
+                await fetch(GAS_WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                formStatus.style.color = '#9ef0a9';
+                formStatus.textContent = `✅ 已成功送出 ${cart.length} 杯飲料訂單！`;
+                submitOrderBtn.textContent = '已送出';
+                cart = [];
+                checkoutForm.reset();
+                updateCartUI();
+
+                setTimeout(() => {
+                    cartModal.classList.remove('show');
+                }, 1500);
+
+            } catch (error) {
+                formStatus.style.color = '#ff6b6b';
+                formStatus.textContent = '❌ 送出失敗，請檢查網路或網址設定。';
+                submitOrderBtn.disabled = false;
+                submitOrderBtn.textContent = '重新送出';
+            }
+        });
+
+        closeModalBtn.addEventListener('click', () => {
+            resultModal.classList.remove('show');
+        });
+
+        // 點擊背景也可關閉彈窗
+        resultModal.addEventListener('click', (e) => {
+            if (e.target === resultModal) {
+                resultModal.classList.remove('show');
+            }
+        });
+
+        /**
+         * 7. 彩帶動畫 (Canvas)
+         */
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let confettiPieces = [];
+        let confettiAnimId = null;
+
+        function launchConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+            const colors = ['#f9d448', '#ff9a3c', '#ff6b6b', '#f4f9f8', '#73a942'];
+            confettiPieces = Array.from({ length: 65 }, () => ({
+                x: Math.random() * confettiCanvas.width,
+                y: -20 - Math.random() * 100,
+                size: 6 + Math.random() * 8,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 5,
+                vy: 3 + Math.random() * 4,
+                rot: Math.random() * 360,
+                rotSpeed: (Math.random() - 0.5) * 10
+            }));
+
+            if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+            function update() {
+                cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                let alive = 0;
+                confettiPieces.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.rotSpeed;
+                    if (p.y < confettiCanvas.height + 20) alive++;
+
+                    cCtx.save();
+                    cCtx.translate(p.x, p.y);
+                    cCtx.rotate((p.rot * Math.PI) / 180);
+                    cCtx.fillStyle = p.color;
+                    cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                    cCtx.restore();
+                });
+
+                if (alive > 0) {
+                    confettiAnimId = requestAnimationFrame(update);
+                } else {
+                    cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                }
+            }
+            update();
+        }
+
+        /**
+         * 8. 初始化底部菜單預覽
+         */
+        const menuGrid = document.getElementById('menuGrid');
+        DRINKS.forEach(drink => {
+            const chip = document.createElement('div');
+            chip.className = 'menu-chip';
+            chip.innerHTML = `
+                ${drink.recommended ? '<span class="mini-badge">推</span>' : ''}
+                <div>${drink.emoji} ${drink.name}</div>
+                <div class="chip-price">$${drink.price}</div>
+            `;
+            chip.addEventListener('click', () => showResult(drink));
+            menuGrid.appendChild(chip);
+        });
+
+        // 監聽視窗縮放以保持轉盤清晰
+        window.addEventListener('resize', resizeAndDrawWheel);
+        window.addEventListener('load', () => {
+            resizeAndDrawWheel();
+            startQuiz();
+        });
+    </script>
+</body>
+</html>
